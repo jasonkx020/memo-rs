@@ -49,9 +49,46 @@ if [[ "$SERVER" == "1" ]]; then
 fi
 
 APP_VER="$(awk '/^\[workspace\.package\]/{p=1;next} p&&/^version = /{gsub(/"/,"",$3); print $3; exit}' Cargo.toml)"
+
+# 桌面包：打出带 AppIcon.icns 的 .app（Dock / Finder 图标）
+if [[ "$SERVER" != "1" ]]; then
+  APP_DIR="dist/Mijian.app"
+  rm -rf "$APP_DIR"
+  mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+  cp -f "dist/${OUT_NAME}" "$APP_DIR/Contents/MacOS/mijian"
+  chmod +x "$APP_DIR/Contents/MacOS/mijian"
+  ICNS="crates/mijian-cli/assets/app_icon.icns"
+  if [[ -f "$ICNS" ]]; then
+    cp -f "$ICNS" "$APP_DIR/Contents/Resources/AppIcon.icns"
+  else
+    echo "警告: 缺少 $ICNS，.app 将无自定义图标" >&2
+  fi
+  cat > "$APP_DIR/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+  <key>CFBundleExecutable</key><string>mijian</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIdentifier</key><string>cn.mijian.app</string>
+  <key>CFBundleName</key><string>密笺</string>
+  <key>CFBundleDisplayName</key><string>密笺</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${APP_VER}</string>
+  <key>CFBundleVersion</key><string>${APP_VER}</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+  echo "已生成: ${APP_DIR}"
+fi
+
 echo
 echo "完成: dist/${OUT_NAME}  （版本 ${APP_VER}）"
 echo "无窗口常驻: ./mijian --no-ui --identity <指纹>（详见 docs/server-node.md）"
 echo "架构: ${ARCH}"
 echo
-ls -lh dist/mijian*
+ls -lh dist/mijian* 2>/dev/null || true
+[[ -d dist/Mijian.app ]] && ls -lhR dist/Mijian.app/Contents | head -n 40

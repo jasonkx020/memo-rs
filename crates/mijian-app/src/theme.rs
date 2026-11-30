@@ -88,6 +88,8 @@ pub const ROUND_SHELL: f32 = 16.0;
 pub const MAC_ROUND_SHEET: f32 = 10.0;
 pub const MAC_ROUND_CTRL: f32 = 6.0;
 pub const MAC_ROUND_PILL: f32 = 8.0;
+/// 文字/菜单选中底：统一浅蓝，正文字色不变以保证对比度。
+pub const SELECTION_BG: Color32 = Color32::from_rgb(0xBF, 0xDB, 0xFE);
 
 fn light_palette() -> Palette {
     // 对齐 docs/ui-mockup：暖纸底 + 松针绿
@@ -379,6 +381,9 @@ pub fn bg() -> Color32 {
 }
 pub fn panel() -> Color32 {
     c().panel
+}
+pub fn code_bg() -> Color32 {
+    c().code_bg
 }
 pub fn card() -> Color32 {
     c().card
@@ -886,9 +891,9 @@ pub fn apply(ctx: &egui::Context, mode: ThemeMode) {
     visuals.widgets.open.fg_stroke = Stroke::new(1.0, p.text);
     visuals.widgets.open.bg_stroke = Stroke::new(1.0, p.accent);
     visuals.widgets.open.rounding = Rounding::same(ROUND_CTRL);
-    // ComboBox / 菜单选中项：软底 + 强调色字，避免深底深字看不清
-    visuals.selection.bg_fill = p.accent_soft;
-    visuals.selection.stroke = Stroke::new(1.0, p.accent);
+    // 文字拖选（patched egui：底在字形后）/ ComboBox / 菜单：浅蓝底 + 正文字色
+    visuals.selection.bg_fill = SELECTION_BG;
+    visuals.selection.stroke = Stroke::new(1.0, p.text);
     ctx.set_visuals(visuals);
 
     let mut style = (*ctx.style()).clone();

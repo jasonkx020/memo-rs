@@ -66,11 +66,34 @@ fi
 
 # 与 Cargo.toml [workspace.package] version 同源
 APP_VER="$(awk '/^\[workspace\.package\]/{p=1;next} p&&/^version = /{gsub(/"/,"",$3); print $3; exit}' Cargo.toml)"
+
+# 桌面：附带 PNG 图标，便于自建 .desktop Icon=
+if [[ "$SERVER" != "1" ]]; then
+  ICON_SRC="crates/mijian-cli/assets/app_icon_512.png"
+  if [[ -f "$ICON_SRC" ]]; then
+    cp -f "$ICON_SRC" dist/mijian.png
+  else
+    cp -f crates/mijian-app/assets/app_icon.png dist/mijian.png
+  fi
+  cat > dist/mijian.desktop <<DESK
+[Desktop Entry]
+Type=Application
+Name=密笺
+Name[en]=Mijian
+Comment=本地加密备忘录
+Exec=$(pwd)/dist/${OUT_NAME}
+Icon=$(pwd)/dist/mijian.png
+Terminal=false
+Categories=Office;Utility;
+DESK
+fi
+
 cat > dist/README-绿色版.txt <<EOF
 密笺（Mijian）绿色版 ${APP_VER}
 ====================
 复制 mijian 即可运行。
 版本与根目录 Cargo.toml [workspace.package] version 一致。
+桌面版另含 mijian.png / mijian.desktop（可按需改 Exec/Icon 路径）。
 
 构建：./pack-green.sh
 EOF
@@ -82,6 +105,7 @@ if [[ "$SERVER" == "1" ]]; then
   echo "常驻: 同目录再启即可；可选 --identity <指纹>"
 else
   echo "桌面直接运行；无窗口主节点仍可用 --no-ui"
+  echo "图标: dist/mijian.png ；桌面项示例: dist/mijian.desktop"
 fi
 echo
 ls -lh dist/mijian*

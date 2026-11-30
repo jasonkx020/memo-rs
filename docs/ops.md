@@ -56,14 +56,16 @@
 
 **Windows 绿色包**须用 **Rust 1.77.2** + `pack-green.bat`（静态 CRT），兼容 Win7 SP1+。若出现 `ProcessPrng` / `bcryptprimitives.dll`，说明用了过新的 rustc，请按 README「系统要求」重打。
 
-### 应用图标
+### 应用图标（Windows / Linux / macOS）
 
-| 用途 | 路径 |
-|------|------|
-| 登录页 / 托盘 / 窗口 | `crates/mijian-app/assets/app_icon.png` |
-| exe 资源图标 | `crates/mijian-cli/assets/app_icon.ico` |
+| 平台 | 用途 | 路径 |
+|------|------|------|
+| 全平台 | 登录页 / 托盘 / 窗口（egui） | `crates/mijian-app/assets/app_icon.png` |
+| Windows | exe 资源图标（任务栏 / 资源管理器） | `crates/mijian-cli/assets/app_icon.ico` |
+| macOS | `.app` Dock / Finder（`pack-green-macos.sh`） | `crates/mijian-cli/assets/app_icon.icns` |
+| Linux | 打包附带 PNG + `.desktop` 示例 | `crates/mijian-cli/assets/app_icon_512.png` → `dist/mijian.png` |
 
-更换源图后覆盖上述文件，再执行 `pack-green.bat`（或 `cargo build -p mijian-cli --release`）。`build.rs` 会监视 `.ico` 变化。
+源图更新后需同步生成上述产物（方形 PNG、多尺寸 ICO、ICNS、512 PNG），再执行对应 `pack-green.*`。Windows 下 `mijian-cli` 的 `build.rs` 会监视 `.ico` 变化。
 
 ## 4. 检查更新
 
@@ -71,14 +73,16 @@
 
 ### 修改发布域名
 
-编辑 [`crates/mijian-app/src/update_check.rs`](../crates/mijian-app/src/update_check.rs)：
+更新地址写在**仓库根** [`Cargo.toml`](../Cargo.toml) 的 `[workspace.metadata.mijian]`，由 `mijian-app` 的 `build.rs` 编进 exe：
 
-```rust
-pub const VERSION_JSON_URL: &str = "https://你的域名/.../latest.json";
-pub const DOWNLOAD_PAGE_URL: &str = "https://你的域名/.../download";
+```toml
+[workspace.metadata.mijian]
+update_json_url = "https://你的域名/api/v1/products/memo/latest.json"
+download_page_url = "https://你的域名/memo/download"
+feedback_url = "https://你的域名/api/v1/feedback"
 ```
 
-改完后重新打包桌面版。
+改完后重新打包桌面版（`pack-green.bat` 等）。检查更新 / 意见反馈 HTTP 客户端目前仅支持 `http://`；若填 `https://` 需另行扩展客户端。
 
 ### `latest.json` 约定
 
@@ -90,9 +94,13 @@ pub const DOWNLOAD_PAGE_URL: &str = "https://你的域名/.../download";
 ```
 
 - `version`：必填，与 workspace 版本比较  
-- `download_url`：可选；缺省则打开 `DOWNLOAD_PAGE_URL`
+- `download_url`：可选；缺省则打开 `download_page_url`
 
-当前仓库默认指向本机 commerce-hub 示例地址（`127.0.0.1:8080`），上线前务必改成正式域名。
+### 意见反馈
+
+登录页 / 关于页「意见反馈」向 `feedback_url`（同上 metadata）`POST` 提交，JSON 含 `product=memo`、`kind`（`bug`|`idea`|`other`）、`os`、`contact`、`body`、`app_version`；后台反馈表按产品归类并可筛选。
+
+契约见 [feedback-api.md](feedback-api.md)。购买/支持页等其它外链若仍写在 `commercial.rs`，发布前请一并核对。
 
 ## 5. 身份与密钥运维
 

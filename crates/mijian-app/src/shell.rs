@@ -2314,7 +2314,7 @@ fn show_left_rail(
                 *show_change_pw = true;
                 ui.memory_mut(|m| m.close_popup());
             }
-            if ui.button("帮助").clicked() {
+            if crate::commercial::SHOW_HELP && ui.button("帮助").clicked() {
                 *show_help = true;
                 ui.memory_mut(|m| m.close_popup());
             }

@@ -11,10 +11,17 @@ pub const PUBLIC_BASE: &str = "http://127.0.0.1:8080";
 pub const BUY_URL: &str = "http://127.0.0.1:8080/memo/buy";
 /// 支持 / 反馈页。
 pub const SUPPORT_URL: &str = "http://127.0.0.1:8080/memo/support";
+/// 公开反馈接口（来自 workspace 根 `Cargo.toml` `[workspace.metadata.mijian]`）。
+pub const FEEDBACK_URL: &str = env!("MIJIAN_FEEDBACK_URL");
 
 /// 是否强制校验商业授权才能用局域网同步等能力。
 /// 当前版本全部免费开放；后续若收费，改为 `true` 即可恢复门控。
 pub const LICENSE_ENFORCED: bool = false;
+
+/// 前期营销：是否显示「购买授权」（绿色版单 app 默认隐藏）。
+pub const SHOW_LICENSE_BUY: bool = false;
+/// 是否显示「使用说明 / 帮助」（登录页与身份菜单）。
+pub const SHOW_HELP: bool = true;
 
 /// 社区版同步拦截时的状态条文案（仅 `LICENSE_ENFORCED` 时使用）。
 pub const SYNC_BLOCKED_MSG: &str = "社区版仅本机；请在关于/设置中导入商业授权后再同步";

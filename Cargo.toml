@@ -13,6 +13,12 @@ version = "0.3.1"
 edition = "2021"
 license = "MIT"
 
+# 桌面端编进 exe 的发布地址（mijian-app build.rs → env!）
+[workspace.metadata.mijian]
+update_json_url = "https://memo.lvhuazixun.cn/api/v1/products/memo/latest.json"
+download_page_url = "https://memo.lvhuazixun.cn/memo/download"
+feedback_url = "https://memo.lvhuazixun.cn/api/v1/feedback"
+
 # 依赖钉死：同一 Cargo.lock 需同时满足
 # - Windows Win7 绿色包：rustc 1.77.2（pack-green.bat）
 # - Linux/macOS：较新 stable（可编译这些钉死版本）
@@ -71,6 +77,11 @@ fs2 = "=0.4.3"
 lunar_rust = "=1.0.1"
 chrono-tz = "=0.8.6"
 tray-icon = "=0.14.3"
+
+# egui 0.27 默认把半透明选中底画在文字上方，导致字色被染成浅蓝；
+# 本地补丁改为不透明选中底画在字形后方（文字颜色保持不变）。
+[patch.crates-io]
+egui = { path = "third_party/egui-0.27.2" }
 
 [profile.release]
 lto = true

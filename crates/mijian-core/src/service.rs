@@ -924,6 +924,76 @@ impl MemoService {
         }
     }
 
+    /// 支持反馈工单创建写入审计链（entity=feedback）。
+    pub fn record_feedback_create(
+        &self,
+        ticket_id: &str,
+        subject: &str,
+        body: &str,
+        status: &str,
+    ) -> anyhow::Result<()> {
+        let preview: String = body.chars().take(200).collect();
+        let body_sha256 = {
+            use sha2::{Digest, Sha256};
+            hex::encode(Sha256::digest(body.as_bytes()))
+        };
+        let (aid, aname) = self.current_actor();
+        let after = serde_json::json!({
+            "ticket_id": ticket_id,
+            "subject": subject,
+            "status": status,
+            "body_preview": preview,
+            "body_sha256": body_sha256,
+        });
+        let data = EventData {
+            event_type: EventType::Create,
+            entity: "feedback".into(),
+            memo_id: ticket_id.to_string(),
+            before: None,
+            after: Some(after),
+            node_id: self.cfg.node_id.clone(),
+            source: "support".into(),
+            actor_person_id: Some(aid),
+            actor_name: Some(aname),
+        };
+        self.audit.append_value(serde_json::to_value(data)?)
+    }
+
+    /// 工单状态变更写入审计链。
+    pub fn record_feedback_status_change(
+        &self,
+        ticket_id: &str,
+        subject: &str,
+        before_status: &str,
+        after_status: &str,
+        reply_summary: &str,
+    ) -> anyhow::Result<()> {
+        let (aid, aname) = self.current_actor();
+        let before = serde_json::json!({
+            "ticket_id": ticket_id,
+            "subject": subject,
+            "status": before_status,
+        });
+        let after = serde_json::json!({
+            "ticket_id": ticket_id,
+            "subject": subject,
+            "status": after_status,
+            "reply_summary": reply_summary,
+        });
+        let data = EventData {
+            event_type: EventType::Modify,
+            entity: "feedback".into(),
+            memo_id: ticket_id.to_string(),
+            before: Some(before),
+            after: Some(after),
+            node_id: self.cfg.node_id.clone(),
+            source: "support".into(),
+            actor_person_id: Some(aid),
+            actor_name: Some(aname),
+        };
+        self.audit.append_value(serde_json::to_value(data)?)
+    }
+
     pub fn export_txt(&self, path: PathBuf, ids: Option<Vec<String>>) -> anyhow::Result<()> {
         let all = self.list();
         let items: Vec<_> = match ids {

@@ -201,8 +201,15 @@ pub fn show_viewer_body_ex(
             let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
             let galley_pos = rect.left_top();
             if ui.is_rect_visible(response.rect) {
+                let selection_slot = ui.painter().add(egui::epaint::Shape::Noop);
                 ui.painter().galley(galley_pos, galley.clone(), theme::text());
-                LabelSelectionState::label_text_selection(ui, &response, galley_pos, &galley);
+                LabelSelectionState::label_text_selection(
+                    ui,
+                    &response,
+                    galley_pos,
+                    &galley,
+                    selection_slot,
+                );
             }
         },
     );

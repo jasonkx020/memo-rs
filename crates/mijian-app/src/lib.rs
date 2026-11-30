@@ -26,6 +26,7 @@ mod single_instance;
 mod sticky_note;
 mod sticky_win32;
 mod commercial;
+mod feedback;
 mod theme;
 mod tip_code;
 mod update_check;
@@ -204,6 +205,13 @@ pub struct MemoApp {
     session_rt: Option<Arc<AppRuntime>>,
     /// 锁定前备忘编辑快照（同进程解锁优先；亦落盘）
     editor_resume: Option<editor_session::EditorSession>,
+    /// 意见反馈弹窗
+    show_feedback: bool,
+    feedback_kind: feedback::FeedbackKind,
+    feedback_body: String,
+    feedback_contact: String,
+    feedback_busy: bool,
+    feedback_msg: String,
 }
 
 const HELP_DOC: &str = include_str!("HELP.md");
@@ -255,6 +263,12 @@ impl MemoApp {
             update_silent_done: false,
             session_rt: None,
             editor_resume: None,
+            show_feedback: false,
+            feedback_kind: feedback::FeedbackKind::Other,
+            feedback_body: String::new(),
+            feedback_contact: String::new(),
+            feedback_busy: false,
+            feedback_msg: String::new(),
         }
     }
 
@@ -307,6 +321,103 @@ impl MemoApp {
                     self.update_check_msg = e;
                 }
             }
+        }
+    }
+
+    fn open_feedback_modal(&mut self) {
+        self.show_feedback = true;
+        self.feedback_msg.clear();
+    }
+
+    fn spawn_feedback_submit(&mut self) {
+        if self.feedback_busy {
+            return;
+        }
+        let kind = self.feedback_kind;
+        let body = self.feedback_body.clone();
+        let contact = self.feedback_contact.clone();
+        self.feedback_busy = true;
+        self.feedback_msg = "正在提交…".into();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let result = feedback::submit_feedback(kind, &body, &contact, APP_VERSION);
+            let _ = tx.send(BgMsg::FeedbackSubmitResult(result));
+        });
+    }
+
+    fn draw_feedback_window(&mut self, ctx: &egui::Context) {
+        if !self.show_feedback {
+            return;
+        }
+        let modal = theme::begin_modal(ctx, "feedback_modal");
+        let mut open = self.show_feedback;
+        let busy = self.feedback_busy;
+        let msg = self.feedback_msg.clone();
+        let os_label = match feedback::current_os() {
+            "windows" => "Windows",
+            "macos" => "macOS",
+            "linux" => "Linux",
+            other => other,
+        };
+        let mut want_submit = false;
+
+        theme::modal_fixed(ctx, "意见反馈", [480.0, 420.0])
+            .id(modal.window_id)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label(
+                    theme::muted_label("反馈将归入密笺（memo），便于后台按产品筛选。").small(),
+                );
+                ui.add_space(8.0);
+                ui.label(RichText::new("类型").strong().color(theme::text()));
+                ui.horizontal(|ui| {
+                    for k in feedback::FeedbackKind::ALL {
+                        ui.selectable_value(&mut self.feedback_kind, k, k.label());
+                    }
+                });
+                ui.add_space(6.0);
+                ui.label(RichText::new("联系方式（可选）").strong().color(theme::text()));
+                ui.add_enabled_ui(!busy, |ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.feedback_contact)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("邮箱 / 微信等"),
+                    );
+                });
+                ui.add_space(6.0);
+                ui.label(RichText::new("正文").strong().color(theme::text()));
+                ui.add_enabled_ui(!busy, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.feedback_body)
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(6)
+                            .hint_text("请描述问题、建议或复现步骤"),
+                    );
+                });
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(format!("版本 {APP_VERSION} · {os_label}"))
+                        .size(12.0)
+                        .color(theme::text_muted()),
+                );
+                ui.add_space(10.0);
+                ui.add_enabled_ui(!busy, |ui| {
+                    if theme::page_primary_button(ui, "提交反馈").clicked() {
+                        want_submit = true;
+                    }
+                });
+                if !msg.is_empty() {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(&msg).size(12.5).color(theme::shell_accent()));
+                }
+            });
+
+        self.show_feedback = open;
+        if modal.end(ctx, self.show_feedback) {
+            self.show_feedback = false;
+        }
+        if want_submit {
+            self.spawn_feedback_submit();
         }
     }
 
@@ -832,6 +943,7 @@ impl MemoApp {
             let mut want_tip = false;
             let mut want_privacy = false;
             let mut want_buy = false;
+            let mut want_feedback = false;
             let mut import_msg: Option<String> = None;
             let busy = self.update_check_busy;
             let newer = self.update_newer;
@@ -891,11 +1003,13 @@ impl MemoApp {
                                 }
                             }
                         }
-                        if theme::page_outline_button(ui, "购买授权").clicked() {
+                        if commercial::SHOW_LICENSE_BUY
+                            && theme::page_outline_button(ui, "购买授权").clicked()
+                        {
                             want_buy = true;
                         }
-                        if theme::page_outline_button(ui, "支持反馈").clicked() {
-                            commercial::open_support_page();
+                        if theme::page_outline_button(ui, "意见反馈").clicked() {
+                            want_feedback = true;
                         }
                         if theme::page_outline_button(ui, "打赏作者").clicked() {
                             want_tip = true;
@@ -938,10 +1052,8 @@ impl MemoApp {
                     }
                     ui.add_space(10.0);
                     ui.label(
-                        theme::muted_label(
-                            "当前版本全部功能免费可用。购买/导入授权为可选（后续版本或将启用限制）。",
-                        )
-                        .small(),
+                        theme::muted_label("本机绿色版，功能全开；单文件运行，无需安装。")
+                            .small(),
                     );
                     ui.add_space(12.0);
                     about_kv(ui, "产品", theme::APP_NAME);
@@ -984,6 +1096,9 @@ impl MemoApp {
             if want_buy {
                 commercial::open_buy_page();
             }
+            if want_feedback {
+                self.open_feedback_modal();
+            }
             if want_check {
                 self.spawn_update_check(false);
             }
@@ -995,6 +1110,7 @@ impl MemoApp {
                 update_check::open_download_page(url);
             }
         }
+        self.draw_feedback_window(ctx);
         if self.show_privacy {
             let modal = theme::begin_modal(ctx, "privacy_modal");
             let mut open = self.show_privacy;
@@ -1327,6 +1443,20 @@ impl MemoApp {
                 BgMsg::UpdateCheckResult { silent, result } => {
                     self.apply_update_check_result(silent, result);
                 }
+                BgMsg::FeedbackSubmitResult(result) => {
+                    self.feedback_busy = false;
+                    match result {
+                        Ok(()) => {
+                            self.feedback_msg = "已提交，感谢反馈。".into();
+                            self.feedback_body.clear();
+                            self.feedback_contact.clear();
+                            self.feedback_kind = feedback::FeedbackKind::Other;
+                        }
+                        Err(e) => {
+                            self.feedback_msg = e;
+                        }
+                    }
+                }
             }
             ctx.request_repaint();
         }
@@ -1504,6 +1634,7 @@ impl eframe::App for MemoApp {
                 match identity_gate::show(ctx, &mut self.cfg, st) {
                     GateAction::ShowHelp => show_help = true,
                     GateAction::ShowTip => self.show_tip = true,
+                    GateAction::ShowFeedback => self.open_feedback_modal(),
                     GateAction::Unlock {
                         cfg,
                         identity,
@@ -1875,7 +2006,8 @@ impl eframe::App for MemoApp {
                     || self.show_help
                     || self.show_about
                     || self.show_tip
-                    || self.show_privacy;
+                    || self.show_privacy
+                    || self.show_feedback;
                 if !modal_blocks_esc
                     && !self.pending_switch_person
                     && !self.pending_lock_after_task
@@ -2787,7 +2919,7 @@ impl eframe::App for MemoApp {
                                                 settings_item_header(
                                                     ui,
                                                     "当前授权",
-                                                    "当前版本不强制授权，全部功能可用；导入授权为可选。",
+                                                    "本机绿色版功能全开；如有 license.json 可在此导入。",
                                                 );
                                                 ui.label(
                                                     RichText::new(&edition)
@@ -2801,7 +2933,7 @@ impl eframe::App for MemoApp {
                                                 ui.add_space(4.0);
                                                 ui.label(
                                                     theme::muted_label(
-                                                        "功能不因授权状态关闭；后续版本若收费将另行说明。",
+                                                        "单文件运行，无需安装；功能不因授权状态关闭。",
                                                     )
                                                     .small(),
                                                 );
@@ -2829,7 +2961,11 @@ impl eframe::App for MemoApp {
                                                         }
                                                         ctx.request_repaint();
                                                     }
-                                                    if theme::page_outline_button(ui, "购买授权")
+                                                    if commercial::SHOW_LICENSE_BUY
+                                                        && theme::page_outline_button(
+                                                            ui,
+                                                            "购买授权",
+                                                        )
                                                         .clicked()
                                                     {
                                                         commercial::open_buy_page();

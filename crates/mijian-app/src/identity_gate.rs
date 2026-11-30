@@ -117,6 +117,8 @@ pub enum GateAction {
     ShowHelp,
     /// 打开打赏二维码大图
     ShowTip,
+    /// 打开意见反馈
+    ShowFeedback,
     /// 后台打开身份；若带 export，先写出 .memokey 再开库
     Unlock {
         cfg: Config,
@@ -242,8 +244,8 @@ fn apply_gate_visuals(ctx: &egui::Context) {
     visuals.warn_fg_color = gate_warn();
     visuals.error_fg_color = gate_warn();
     visuals.window_stroke = Stroke::new(1.0, gate_line());
-    visuals.selection.bg_fill = gate_accent_soft();
-    visuals.selection.stroke = Stroke::new(1.0, gate_accent());
+    visuals.selection.bg_fill = theme::SELECTION_BG;
+    visuals.selection.stroke = Stroke::new(1.0, gate_ink());
 
     let round = egui::Rounding::same(10.0);
     for w in [
@@ -623,8 +625,8 @@ fn place_tip_bottom_right(ui: &mut egui::Ui, compact: bool, show_tip: &mut bool)
     draw_gate_tip_corner(&mut child, compact, show_tip);
 }
 
-/// 登录卡下方：版本 + 使用说明。
-fn draw_right_meta(ui: &mut egui::Ui, show_help: &mut bool) {
+/// 登录卡下方：版本 +（可选）使用说明 / 意见反馈。
+fn draw_right_meta(ui: &mut egui::Ui, show_help: &mut bool, show_feedback: &mut bool) {
     ui.add_space(12.0);
     ui.horizontal(|ui| {
         ui.label(
@@ -635,14 +637,28 @@ fn draw_right_meta(ui: &mut egui::Ui, show_help: &mut bool) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .link(
-                    RichText::new("使用说明")
+                    RichText::new("意见反馈")
                         .size(12.5)
                         .strong()
                         .color(gate_accent_deep()),
                 )
                 .clicked()
             {
-                *show_help = true;
+                *show_feedback = true;
+            }
+            if crate::commercial::SHOW_HELP {
+                ui.add_space(10.0);
+                if ui
+                    .link(
+                        RichText::new("使用说明")
+                            .size(12.5)
+                            .strong()
+                            .color(gate_accent_deep()),
+                    )
+                    .clicked()
+                {
+                    *show_help = true;
+                }
             }
         });
     });
@@ -708,6 +724,7 @@ pub fn show(
     let mut action = GateAction::None;
     let mut show_help = false;
     let mut show_tip = false;
+    let mut show_feedback = false;
 
     apply_gate_visuals(ui_ctx);
 
@@ -753,7 +770,7 @@ pub fn show(
                             ui.set_max_width(right_w.min(CARD_MAX));
                             draw_gate_card(ui, cfg, st, &mut action, select_mode);
                             ui.set_max_width(right_w.min(CARD_MAX));
-                            draw_right_meta(ui, &mut show_help);
+                            draw_right_meta(ui, &mut show_help, &mut show_feedback);
                         },
                     );
                 });
@@ -768,7 +785,7 @@ pub fn show(
                             draw_brand_showcase(ui, false, true);
                             ui.add_space(16.0);
                             draw_gate_card(ui, cfg, st, &mut action, select_mode);
-                            draw_right_meta(ui, &mut show_help);
+                            draw_right_meta(ui, &mut show_help, &mut show_feedback);
                             ui.add_space(tip_h + 28.0);
                         });
                     });
@@ -779,6 +796,8 @@ pub fn show(
         GateAction::ShowHelp
     } else if show_tip {
         GateAction::ShowTip
+    } else if show_feedback {
+        GateAction::ShowFeedback
     } else {
         action
     }

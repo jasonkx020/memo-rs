@@ -27,4 +27,6 @@ pub enum BgMsg {
         silent: bool,
         result: Result<UpdateInfo, String>,
     },
+    /// 意见反馈提交结果。
+    FeedbackSubmitResult(Result<(), String>),
 }

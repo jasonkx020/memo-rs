@@ -7,10 +7,10 @@ use std::net::TcpStream;
 use std::sync::Mutex;
 use std::time::Duration;
 
-/// commerce-hub latest.json（与 PUBLIC_BASE 对齐）。
-pub const VERSION_JSON_URL: &str = "http://127.0.0.1:8080/api/v1/products/memo/latest.json";
-/// Default download page when JSON omits download_url.
-pub const DOWNLOAD_PAGE_URL: &str = "http://127.0.0.1:8080/memo/download";
+/// commerce-hub latest.json（来自 workspace 根 `Cargo.toml` `[workspace.metadata.mijian]`）。
+pub const VERSION_JSON_URL: &str = env!("MIJIAN_UPDATE_JSON_URL");
+/// Default download page when JSON omits download_url（同上）。
+pub const DOWNLOAD_PAGE_URL: &str = env!("MIJIAN_DOWNLOAD_PAGE_URL");
 
 /// Remote latest version payload.
 #[derive(Debug, Clone)]
@@ -39,7 +39,7 @@ pub fn set_fetch_override(f: Option<FetchFn>) {
     }
 }
 
-/// HTTP GET `VERSION_JSON_URL` and parse `{version, download_url}`.
+/// HTTP GET 内置 `VERSION_JSON_URL` 并解析 `{version, download_url}`（编进 exe）。
 pub fn fetch_remote_latest() -> Result<RemoteLatest, String> {
     if let Ok(g) = FETCH_OVERRIDE.lock() {
         if let Some(f) = *g {

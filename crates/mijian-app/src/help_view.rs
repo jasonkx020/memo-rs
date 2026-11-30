@@ -143,7 +143,7 @@ pub fn show(ui: &mut egui::Ui, md: &str) {
                         RichText::new(if code.is_empty() { " " } else { &code })
                             .monospace()
                             .size(13.0)
-                            .color(theme::navy_mid()),
+                            .color(theme::text()),
                     );
                 });
             ui.add_space(4.0);
@@ -279,9 +279,10 @@ fn rich_line(ui: &mut egui::Ui, text: &str, size: f32, color: Color32) {
                     ui.label(
                         RichText::new(code)
                             .monospace()
+                            .strong()
                             .size(size * 0.95)
-                            .color(theme::navy_mid())
-                            .background_color(theme::panel()),
+                            .color(theme::text())
+                            .background_color(theme::code_bg()),
                     );
                     rest = &tail[1..];
                     continue;
