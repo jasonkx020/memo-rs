@@ -2,10 +2,7 @@
 //! 落盘为 UTF-8 字符串；旧 `memo-doc/v1` 在装入时拍平。
 
 use crate::theme;
-use eframe::egui::{
-    self, text::LayoutJob, text_selection::LabelSelectionState, FontFamily, FontId, Frame, Margin,
-    Rounding, Sense, Stroke, Vec2,
-};
+use eframe::egui::{self, FontFamily, FontId, Frame, Margin, Rounding, Sense, Stroke, Vec2};
 use mijian_core::memo_doc;
 use mijian_core::store::MemoCategory;
 use std::path::Path;
@@ -169,49 +166,35 @@ pub fn show_viewer_body_ex(
     ui: &mut egui::Ui,
     content: &str,
     _data_dir: Option<&Path>,
-    _memo_id: &str,
+    memo_id: &str,
 ) {
     let plain = memo_doc::to_plain(content);
     if plain.trim().is_empty() {
         ui.label(theme::muted_label("（正文为空）").size(15.0));
         return;
     }
-    // Label 默认可选命中框贴齐 galley 右缘，L→R 拖选常漏末字；右缘留 HIT_PAD 给命中。
-    const HIT_PAD_X: f32 = 14.0;
+    // 预览与编辑共用 TextEdit 选区（自有 TextEditState），避免全局 LabelSelectionState
+    // 在 ScrollArea/多 Label/便签 viewport 下 end_frame 清空「双击闪一下又没」。
+    // `&mut &str`：egui 官方只读可选中写法，不可改字，可选词/拖选/Ctrl+C。
     const FONT_SIZE: f32 = 15.0;
-    ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), 0.0),
-        egui::Layout::top_down(egui::Align::Min),
-        |ui| {
-            let avail = ui.available_width().max(1.0);
-            ui.set_max_width(avail);
-            // 折行宽略收，命中垫落在 available 内，避免被抽屉 clip 切掉
-            let wrap_w = (avail - HIT_PAD_X).max(1.0);
-            let job = LayoutJob::simple(
-                plain,
-                FontId::new(FONT_SIZE, FontFamily::Proportional),
-                theme::text(),
-                wrap_w,
-            );
-            let galley = ui.fonts(|f| f.layout_job(job));
-            let size = Vec2::new(
-                (galley.size().x + HIT_PAD_X).min(avail).max(1.0),
-                galley.size().y.max(1.0),
-            );
-            let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
-            let galley_pos = rect.left_top();
-            if ui.is_rect_visible(response.rect) {
-                let selection_slot = ui.painter().add(egui::epaint::Shape::Noop);
-                ui.painter().galley(galley_pos, galley.clone(), theme::text());
-                LabelSelectionState::label_text_selection(
-                    ui,
-                    &response,
-                    galley_pos,
-                    &galley,
-                    selection_slot,
-                );
-            }
-        },
+    let salt = if memo_id.trim().is_empty() {
+        "body"
+    } else {
+        memo_id.trim()
+    };
+    let avail = ui.available_width().max(1.0);
+    ui.set_max_width(avail);
+    let rows = plain.lines().count().max(1).min(200);
+    let mut text: &str = plain.as_str();
+    ui.add(
+        egui::TextEdit::multiline(&mut text)
+            .id_source(("mijian_viewer_body", salt))
+            .desired_width(avail)
+            .desired_rows(rows)
+            .frame(false)
+            .interactive(true)
+            .text_color(theme::text())
+            .font(FontId::new(FONT_SIZE, FontFamily::Proportional)),
     );
 }
 

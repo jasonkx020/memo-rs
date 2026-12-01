@@ -13,7 +13,7 @@ use crate::settings_view::{self, SettingsTab};
 use crate::theme;
 use chrono::{Datelike, Timelike};
 use eframe::egui::{
-    self, Color32, Frame, Id, Margin, Order, RichText, Rounding, Sense, Stroke, Vec2,
+    self, Color32, Frame, Id, LayerId, Margin, Order, RichText, Rounding, Sense, Stroke, Vec2,
 };
 use mijian_core::config::{Config, NodeRole};
 use mijian_core::disk::DiskSpace;
@@ -3793,8 +3793,10 @@ pub fn show_memo_form_drawer(
     let skip_form = anim.closing
         || page_shell::drawer_panel_too_narrow(panel.width(), PAD_X);
 
-    egui::Area::new(Id::new(("memo_form_drawer_panel", id_salt)))
-        .order(Order::Foreground)
+    // Middle：与 theme 模态窗同层，避免 Foreground 抽屉盖住「移入回收站」等确认框。
+    let panel_id = Id::new(("memo_form_drawer_panel", id_salt));
+    egui::Area::new(panel_id)
+        .order(Order::Middle)
         .fixed_pos(panel.min)
         .interactable(true)
         .constrain(false)
@@ -3884,6 +3886,7 @@ pub fn show_memo_form_drawer(
                     );
                 });
         });
+    ctx.move_to_top(LayerId::new(Order::Middle, panel_id));
 
     if page_shell::drawer_resize_edge(
         ctx,
@@ -5184,75 +5187,6 @@ fn show_cred_detail_readonly(
 
     ui.add_space(14.0);
 
-    // 可复制字段：从正文解析「键：值」行（对齐 HTML copy-row）
-    let kv_fields = parse_body_kv_fields(body_draft);
-    if !kv_fields.is_empty() {
-        Frame::none()
-            .fill(theme::panel())
-            .stroke(Stroke::new(1.0, theme::border()))
-            .rounding(Rounding::same(12.0))
-            .inner_margin(Margin::same(14.0))
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                ui.label(
-                    RichText::new("可复制字段")
-                        .size(11.0)
-                        .strong()
-                        .color(theme::text_muted()),
-                );
-                ui.add_space(10.0);
-                for (lab, val) in &kv_fields {
-                    Frame::none()
-                        .fill(Color32::WHITE)
-                        .stroke(Stroke::new(1.0, theme::border()))
-                        .rounding(Rounding::same(8.0))
-                        .inner_margin(Margin::symmetric(12.0, 10.0))
-                        .show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    RichText::new(lab)
-                                        .size(11.5)
-                                        .strong()
-                                        .color(theme::text_muted()),
-                                );
-                                ui.add_space(8.0);
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(val).size(13.5).color(theme::text()),
-                                    )
-                                    .wrap(true),
-                                );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if ui
-                                            .add(
-                                                egui::Button::new(
-                                                    RichText::new("复制")
-                                                        .size(12.0)
-                                                        .strong()
-                                                        .color(theme::shell_accent()),
-                                                )
-                                                .fill(theme::shell_accent_soft())
-                                                .rounding(Rounding::same(7.0))
-                                                .min_size(Vec2::new(48.0, 28.0)),
-                                            )
-                                            .clicked()
-                                        {
-                                            ui.output_mut(|o| o.copied_text = val.clone());
-                                            *status_line = "已复制到剪贴板".into();
-                                        }
-                                    },
-                                );
-                            });
-                        });
-                    ui.add_space(8.0);
-                }
-            });
-        ui.add_space(12.0);
-    }
-
     Frame::none()
         .fill(theme::panel())
         .stroke(Stroke::new(1.0, theme::border()))
@@ -5322,36 +5256,3 @@ fn show_cred_detail_readonly(
     });
 }
 
-/// 从正文提取短「键：值」行，供备忘详情一键复制。
-fn parse_body_kv_fields(body: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    for line in body.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let split = line
-            .split_once('：')
-            .or_else(|| line.split_once(':'));
-        let Some((k, v)) = split else {
-            continue;
-        };
-        let k = k.trim();
-        let v = v.trim();
-        if k.is_empty() || v.is_empty() {
-            continue;
-        }
-        if k.chars().count() > 12 || k.contains(' ') && k.chars().count() > 8 {
-            continue;
-        }
-        // 跳过像 URL 协议头之类
-        if k.eq_ignore_ascii_case("http") || k.eq_ignore_ascii_case("https") {
-            continue;
-        }
-        out.push((k.to_string(), v.to_string()));
-        if out.len() >= 8 {
-            break;
-        }
-    }
-    out
-}

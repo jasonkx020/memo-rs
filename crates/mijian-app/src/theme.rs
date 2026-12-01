@@ -1506,9 +1506,9 @@ impl ModalSession {
 
 /// 半透明遮罩：拦截底层点击，**不**用于关闭弹窗。须在对应 Window **之前**调用。
 ///
-/// egui 0.27 的 Window 与 Area 同属 `Order::Middle`：点击遮罩会 `move_to_top`，
-/// 若不再把窗口抬回顶层，遮罩会盖住窗口并吞掉所有点击（界面假死）。
-/// 因此 Window 绘制后务必调用 [`raise_modal`]（或 [`ModalSession::end`]）。
+/// egui 0.27 的 Window 固定在 `Order::Middle`（无公开 `.order()`）。
+/// 侧栏预览/表单抽屉也必须用 Middle；若抽屉用 Foreground，确认框会被永远盖住。
+/// 点击遮罩会 `move_to_top`，须在 Window 后调用 [`raise_modal`]（或 [`ModalSession::end`]）。
 pub fn modal_dimmer(ctx: &egui::Context, id: impl Into<egui::Id>) {
     let screen = ctx.screen_rect();
     egui::Area::new(id.into())

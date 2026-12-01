@@ -1633,6 +1633,7 @@ impl eframe::App for MemoApp {
                 }
                 match identity_gate::show(ctx, &mut self.cfg, st) {
                     GateAction::ShowHelp => show_help = true,
+                    GateAction::ShowAbout => show_about = true,
                     GateAction::ShowTip => self.show_tip = true,
                     GateAction::ShowFeedback => self.open_feedback_modal(),
                     GateAction::Unlock {

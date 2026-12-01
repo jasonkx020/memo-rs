@@ -115,6 +115,8 @@ fn resolved_init_data_dir(st: &IdentityGateState, cfg: &Config) -> String {
 pub enum GateAction {
     None,
     ShowHelp,
+    /// 打开关于弹窗
+    ShowAbout,
     /// 打开打赏二维码大图
     ShowTip,
     /// 打开意见反馈
@@ -625,8 +627,13 @@ fn place_tip_bottom_right(ui: &mut egui::Ui, compact: bool, show_tip: &mut bool)
     draw_gate_tip_corner(&mut child, compact, show_tip);
 }
 
-/// 登录卡下方：版本 +（可选）使用说明 / 意见反馈。
-fn draw_right_meta(ui: &mut egui::Ui, show_help: &mut bool, show_feedback: &mut bool) {
+/// 登录卡下方：版本 + 关于 /（可选）使用说明 / 意见反馈。
+fn draw_right_meta(
+    ui: &mut egui::Ui,
+    show_about: &mut bool,
+    show_help: &mut bool,
+    show_feedback: &mut bool,
+) {
     ui.add_space(12.0);
     ui.horizontal(|ui| {
         ui.label(
@@ -634,6 +641,7 @@ fn draw_right_meta(ui: &mut egui::Ui, show_help: &mut bool, show_feedback: &mut 
                 .size(12.0)
                 .color(gate_muted()),
         );
+        // RTL：后加的更靠左 → 视觉顺序「关于 | 使用说明 | 意见反馈」
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .link(
@@ -659,6 +667,18 @@ fn draw_right_meta(ui: &mut egui::Ui, show_help: &mut bool, show_feedback: &mut 
                 {
                     *show_help = true;
                 }
+            }
+            ui.add_space(10.0);
+            if ui
+                .link(
+                    RichText::new("关于")
+                        .size(12.5)
+                        .strong()
+                        .color(gate_accent_deep()),
+                )
+                .clicked()
+            {
+                *show_about = true;
             }
         });
     });
@@ -723,6 +743,7 @@ pub fn show(
 ) -> GateAction {
     let mut action = GateAction::None;
     let mut show_help = false;
+    let mut show_about = false;
     let mut show_tip = false;
     let mut show_feedback = false;
 
@@ -770,7 +791,7 @@ pub fn show(
                             ui.set_max_width(right_w.min(CARD_MAX));
                             draw_gate_card(ui, cfg, st, &mut action, select_mode);
                             ui.set_max_width(right_w.min(CARD_MAX));
-                            draw_right_meta(ui, &mut show_help, &mut show_feedback);
+                            draw_right_meta(ui, &mut show_about, &mut show_help, &mut show_feedback);
                         },
                     );
                 });
@@ -785,7 +806,7 @@ pub fn show(
                             draw_brand_showcase(ui, false, true);
                             ui.add_space(16.0);
                             draw_gate_card(ui, cfg, st, &mut action, select_mode);
-                            draw_right_meta(ui, &mut show_help, &mut show_feedback);
+                            draw_right_meta(ui, &mut show_about, &mut show_help, &mut show_feedback);
                             ui.add_space(tip_h + 28.0);
                         });
                     });
@@ -794,6 +815,8 @@ pub fn show(
 
     if show_help {
         GateAction::ShowHelp
+    } else if show_about {
+        GateAction::ShowAbout
     } else if show_tip {
         GateAction::ShowTip
     } else if show_feedback {

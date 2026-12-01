@@ -78,11 +78,6 @@ lunar_rust = "=1.0.1"
 chrono-tz = "=0.8.6"
 tray-icon = "=0.14.3"
 
-# egui 0.27 默认把半透明选中底画在文字上方，导致字色被染成浅蓝；
-# 本地补丁改为不透明选中底画在字形后方（文字颜色保持不变）。
-[patch.crates-io]
-egui = { path = "third_party/egui-0.27.2" }
-
 [profile.release]
 lto = true
 codegen-units = 1

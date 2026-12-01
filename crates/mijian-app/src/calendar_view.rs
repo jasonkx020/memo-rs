@@ -7,7 +7,9 @@ use crate::memo_form;
 use crate::page_shell;
 use crate::theme;
 use chrono::{Datelike, Duration, Local, NaiveDate, Timelike, Weekday};
-use eframe::egui::{self, Color32, Frame, Id, Margin, Order, RichText, Rounding, Sense, Stroke, Vec2};
+use eframe::egui::{
+    self, Color32, Frame, Id, LayerId, Margin, Order, RichText, Rounding, Sense, Stroke, Vec2,
+};
 use mijian_core::service::MemoView;
 use mijian_core::store::{MemoCategory, MemoPriority};
 use mijian_core::{
@@ -1982,8 +1984,11 @@ pub fn show_cal_drawer(
     let skip_body = anim.closing
         || page_shell::drawer_panel_too_narrow(panel.width(), PAD_X);
 
-    egui::Area::new(Id::new(("side_drawer_panel", id_salt)))
-        .order(Order::Foreground)
+    // Middle（非 Foreground）：删除/确认等 modal_window 同属 Middle，
+    // 才能被 theme::raise_modal 抬到抽屉之上；Foreground 会永远盖住弹窗。
+    let panel_id = Id::new(("side_drawer_panel", id_salt));
+    egui::Area::new(panel_id)
+        .order(Order::Middle)
         .fixed_pos(panel.min)
         .interactable(true)
         .constrain(false)
@@ -2063,6 +2068,8 @@ pub fn show_cal_drawer(
                     }
                 });
         });
+    // 面板压过本抽屉遮罩；确认弹窗在主循环更晚 raise_modal，仍会在更上层。
+    ctx.move_to_top(LayerId::new(Order::Middle, panel_id));
 
     if page_shell::drawer_resize_edge(
         ctx,

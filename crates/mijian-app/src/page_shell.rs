@@ -177,7 +177,8 @@ pub fn drawer_resize_edge(
 
     let area_id = Id::new(("drawer_resize", &id_salt));
     let drag_id = Id::new(("drawer_resize_drag", &id_salt));
-    let layer = LayerId::new(Order::Foreground, area_id);
+    // 与抽屉面板同属 Middle，避免 Foreground 拖边盖住确认弹窗。
+    let layer = LayerId::new(Order::Middle, area_id);
 
     // 指针命中（不依赖 Area 首帧尺寸）；拖拽中即使移出仍继续
     let pointer = ctx.input(|i| i.pointer.hover_pos().or(i.pointer.interact_pos()));
@@ -202,7 +203,7 @@ pub fn drawer_resize_edge(
     ctx.move_to_top(layer);
     let mut changed = false;
     egui::Area::new(area_id)
-        .order(Order::Foreground)
+        .order(Order::Middle)
         .fixed_pos(handle.min)
         .interactable(true)
         .constrain(false)

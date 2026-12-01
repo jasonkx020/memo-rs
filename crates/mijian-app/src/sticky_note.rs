@@ -637,7 +637,9 @@ fn paint_readonly(ui: &mut egui::Ui, note: &mut StickyNote, enable_drag: bool) -
             |ui| {
                 ui.add(
                     egui::Label::new(RichText::new(title).size(14.0).color(pal.title))
-                        .truncate(true),
+                        .truncate(true)
+                        // 不参与全局 Label 选区，避免与主窗预览拖选抢选区。
+                        .selectable(false),
                 );
             },
         );
@@ -664,13 +666,20 @@ fn paint_readonly(ui: &mut egui::Ui, note: &mut StickyNote, enable_drag: bool) -
             } else {
                 note.body.as_str()
             };
-            ui.add(egui::Label::new(RichText::new(body).size(13.0).color(pal.body)).wrap(true));
+            ui.add(
+                egui::Label::new(RichText::new(body).size(13.0).color(pal.body))
+                    .wrap(true)
+                    .selectable(false),
+            );
         });
 
-    ui.label(
-        RichText::new("只读 · 拖动标题栏 · 右键菜单")
-            .size(10.5)
-            .color(pal.chip_fg),
+    ui.add(
+        egui::Label::new(
+            RichText::new("只读 · 拖动标题栏 · 右键菜单")
+                .size(10.5)
+                .color(pal.chip_fg),
+        )
+        .selectable(false),
     );
 
     // 正文区右键（不盖住标题栏，避免抢走拖动）
