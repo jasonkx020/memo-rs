@@ -15,9 +15,9 @@ license = "MIT"
 
 # 桌面端编进 exe 的发布地址（mijian-app build.rs → env!）
 [workspace.metadata.mijian]
-update_json_url = "https://memo.lvhuazixun.cn/api/v1/products/memo/latest.json"
-download_page_url = "https://memo.lvhuazixun.cn/memo/download"
-feedback_url = "https://memo.lvhuazixun.cn/api/v1/feedback"
+update_json_url = "https://ycwl.lvhuazixun.cn/api/v1/products/memo/latest.json"
+download_page_url = "https://ycwl.lvhuazixun.cn/memo/download"
+feedback_url = "https://ycwl.lvhuazixun.cn/api/v1/feedback"
 
 # 依赖钉死：同一 Cargo.lock 需同时满足
 # - Windows Win7 绿色包：rustc 1.77.2（pack-green.bat）
@@ -77,6 +77,8 @@ fs2 = "=0.4.3"
 lunar_rust = "=1.0.1"
 chrono-tz = "=0.8.6"
 tray-icon = "=0.14.3"
+# HTTPS 客户端（更新检查 / 反馈）；native-tls→SChannel，兼容 Win7 + rustc 1.77.2
+ureq = { version = "=2.9.7", default-features = false, features = ["tls"] }
 
 [profile.release]
 lto = true

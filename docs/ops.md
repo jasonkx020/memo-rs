@@ -13,6 +13,8 @@
 
 版本号唯一来源：仓库根目录 `Cargo.toml` 的 `[workspace.package] version`。界面显示、Windows 文件属性、更新检查、绿色版说明均跟从此处。
 
+公开发版对照：首发基线 [releases/v0.3.1.md](releases/v0.3.1.md)；后续版本必须遵守 [release-policy.md](release-policy.md)，并在 `docs/releases/v{version}.md` 写清相对基线的差异。
+
 ## 2. 配置与数据目录
 
 ### 配置文件位置
@@ -82,7 +84,7 @@ download_page_url = "https://你的域名/memo/download"
 feedback_url = "https://你的域名/api/v1/feedback"
 ```
 
-改完后重新打包桌面版（`pack-green.bat` 等）。检查更新 / 意见反馈 HTTP 客户端目前仅支持 `http://`；若填 `https://` 需另行扩展客户端。
+改完后重新打包桌面版（`pack-green.bat` 等）。检查更新 / 意见反馈客户端**仅支持 `https://`**（拒绝 `http://`）。
 
 ### `latest.json` 约定
 

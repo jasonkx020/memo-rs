@@ -27,6 +27,7 @@ mod sticky_note;
 mod sticky_win32;
 mod commercial;
 mod feedback;
+mod https_client;
 mod theme;
 mod tip_code;
 mod update_check;
@@ -199,6 +200,8 @@ pub struct MemoApp {
     update_newer: bool,
     update_check_busy: bool,
     update_check_msg: String,
+    /// 用户主动检查更新且发现新版本时弹出确认窗
+    show_update_available: bool,
     /// 本会话是否已做过静默检查
     update_silent_done: bool,
     /// 登录会话运行时（与 Screen 解耦：锁定 UI 时仍保持 LAN 监听）
@@ -260,6 +263,7 @@ impl MemoApp {
             update_newer: false,
             update_check_busy: false,
             update_check_msg: String::new(),
+            show_update_available: false,
             update_silent_done: false,
             session_rt: None,
             editor_resume: None,
@@ -309,6 +313,9 @@ impl MemoApp {
                 if info.newer {
                     self.update_check_msg =
                         format!("发现新版本 {}，可前往官网下载。", info.latest);
+                    if !silent {
+                        self.show_update_available = true;
+                    }
                 } else if !silent {
                     self.update_check_msg = "已是最新版本。".into();
                 } else {
@@ -1110,6 +1117,56 @@ impl MemoApp {
                 update_check::open_download_page(url);
             }
         }
+        if self.show_update_available {
+            let latest = self
+                .update_latest
+                .clone()
+                .unwrap_or_else(|| "未知".into());
+            let mut go_download = false;
+            let mut dismiss = false;
+            let modal = theme::begin_modal(ctx, "update_available_modal");
+            theme::modal_confirm(ctx, "发现新版本")
+                .id(modal.window_id)
+                .show(ctx, |ui| {
+                    ui.label(
+                        RichText::new(format!("当前版本 {APP_VERSION}"))
+                            .size(13.5)
+                            .color(theme::text()),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!("最新版本 {latest}"))
+                            .size(14.0)
+                            .strong()
+                            .color(theme::shell_accent()),
+                    );
+                    ui.add_space(8.0);
+                    ui.label(
+                        theme::muted_label("点击前往下载页获取新版本（不会自动安装）。")
+                            .size(12.5),
+                    );
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        if theme::page_primary_button(ui, "前往下载").clicked() {
+                            go_download = true;
+                        }
+                        if ui.button("稍后").clicked() {
+                            dismiss = true;
+                        }
+                    });
+                });
+            if modal.end(ctx, true) || dismiss {
+                self.show_update_available = false;
+            }
+            if go_download {
+                let url = self
+                    .update_download_url
+                    .as_deref()
+                    .unwrap_or(update_check::DOWNLOAD_PAGE_URL);
+                update_check::open_download_page(url);
+                self.show_update_available = false;
+            }
+        }
         self.draw_feedback_window(ctx);
         if self.show_privacy {
             let modal = theme::begin_modal(ctx, "privacy_modal");
@@ -1230,6 +1287,7 @@ impl MemoApp {
                     self.update_latest = None;
                     self.update_download_url = None;
                     self.update_check_msg.clear();
+                    self.show_update_available = false;
                     self.spawn_update_check(true);
                     self.update_silent_done = true;
                 }
@@ -2008,7 +2066,8 @@ impl eframe::App for MemoApp {
                     || self.show_about
                     || self.show_tip
                     || self.show_privacy
-                    || self.show_feedback;
+                    || self.show_feedback
+                    || self.show_update_available;
                 if !modal_blocks_esc
                     && !self.pending_switch_person
                     && !self.pending_lock_after_task

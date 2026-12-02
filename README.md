@@ -3,7 +3,10 @@
 AES-256-GCM、Argon2id、Ed25519 审计链、LWW-Map、Tokio TCP、egui。  
 **绿色免安装**：单个 `mijian.exe` 即可运行，目标机无需安装 .NET / VC++ / 其它运行库。
 
-**发布版本**：只改根目录 `Cargo.toml` 里 `[workspace.package] version`（当前 `0.3.0`）。界面显示、Windows 文件属性、更新检查、绿色版说明均自动跟从此处；Git 标签建议 `v` + 同号（如 `v0.3.0`）。
+**发布版本**：只改根目录 `Cargo.toml` 里 `[workspace.package] version`（当前 `0.3.1`）。界面显示、Windows 文件属性、更新检查、绿色版说明均自动跟从此处；Git 标签建议 `v` + 同号（如 `v0.3.1`）。
+
+**首次公开发布基线**：[docs/releases/v0.3.1.md](docs/releases/v0.3.1.md)（产品介绍与能力清单）。  
+**后续发版约束**：[docs/release-policy.md](docs/release-policy.md)（必须对照基线写变更；版本唯一源与兼容硬约束）。
 
 ## 系统要求（重要）
 

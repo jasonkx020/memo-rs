@@ -1,11 +1,9 @@
-//! Version update check against commerce-hub latest.json.
+//! Version update check against commerce-hub latest.json (HTTPS only).
 //! No auto-download/install — prompt only and open download page.
 
+use crate::https_client::{https_get_text, require_https};
 use std::cmp::Ordering;
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::sync::Mutex;
-use std::time::Duration;
 
 /// commerce-hub latest.json（来自 workspace 根 `Cargo.toml` `[workspace.metadata.mijian]`）。
 pub const VERSION_JSON_URL: &str = env!("MIJIAN_UPDATE_JSON_URL");
@@ -39,14 +37,15 @@ pub fn set_fetch_override(f: Option<FetchFn>) {
     }
 }
 
-/// HTTP GET 内置 `VERSION_JSON_URL` 并解析 `{version, download_url}`（编进 exe）。
+/// HTTPS GET 内置 `VERSION_JSON_URL` 并解析 `{version, download_url}`（编进 exe）。
 pub fn fetch_remote_latest() -> Result<RemoteLatest, String> {
     if let Ok(g) = FETCH_OVERRIDE.lock() {
         if let Some(f) = *g {
             return f();
         }
     }
-    let body = http_get_text(VERSION_JSON_URL)?;
+    let _ = require_https(VERSION_JSON_URL)?;
+    let body = https_get_text(VERSION_JSON_URL)?;
     parse_latest_json(&body)
 }
 
@@ -72,44 +71,6 @@ fn parse_latest_json(body: &str) -> Result<RemoteLatest, String> {
         version,
         download_url,
     })
-}
-
-/// Minimal HTTP/1.0 GET for http:// host:port/path (local commerce-hub).
-fn http_get_text(url: &str) -> Result<String, String> {
-    let url = url.trim();
-    let rest = url
-        .strip_prefix("http://")
-        .ok_or_else(|| "仅支持 http:// 更新地址".to_string())?;
-    let (hostport, path) = match rest.split_once('/') {
-        Some((h, p)) => (h, format!("/{p}")),
-        None => (rest, "/".to_string()),
-    };
-    let host = hostport.split(':').next().unwrap_or(hostport);
-    let mut stream = TcpStream::connect(hostport)
-        .map_err(|e| format!("连接更新服务失败 ({hostport}): {e}"))?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(8)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(8)));
-    let req = format!(
-        "GET {path} HTTP/1.0\r\nHost: {host}\r\nConnection: close\r\nAccept: application/json\r\n\r\n"
-    );
-    stream
-        .write_all(req.as_bytes())
-        .map_err(|e| format!("请求更新失败: {e}"))?;
-    let mut buf = Vec::new();
-    stream
-        .read_to_end(&mut buf)
-        .map_err(|e| format!("读取更新响应失败: {e}"))?;
-    let text = String::from_utf8_lossy(&buf);
-    let (_headers, body) = text
-        .split_once("\r\n\r\n")
-        .or_else(|| text.split_once("\n\n"))
-        .ok_or_else(|| "更新响应格式无效".to_string())?;
-    if let Some(status_line) = text.lines().next() {
-        if !status_line.contains("200") {
-            return Err(format!("更新接口返回: {status_line}"));
-        }
-    }
-    Ok(body.trim().to_string())
 }
 
 /// Dot-separated version compare (non-numeric as 0). Less => local < remote.
@@ -158,19 +119,44 @@ pub fn check_against_local(local: &str) -> Result<UpdateInfo, String> {
     })
 }
 
-/// Open download page in the system browser.
+/// Open download page in the system browser (**https:// only**).
+/// Windows uses ShellExecuteW (no cmd console flash).
 pub fn open_download_page(url: &str) {
-    let url = url.trim();
-    if url.is_empty() {
-        return;
-    }
+    let url = match require_https(url) {
+        Ok(u) => u,
+        Err(_) => return,
+    };
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", url])
-            .spawn();
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+        let wide: Vec<u16> = std::ffi::OsStr::new(url)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let open: Vec<u16> = std::ffi::OsStr::new("open")
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        // > 32 indicates success; ignore failures (same as previous spawn-and-forget).
+        let _ = unsafe {
+            ShellExecuteW(
+                0,
+                open.as_ptr(),
+                wide.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
@@ -207,10 +193,10 @@ mod tests {
     #[test]
     fn parse_latest_json_ok() {
         let r = parse_latest_json(
-            r#"{"version":"0.3.1","download_url":"http://x/dl","notes":"n"}"#,
+            r#"{"version":"0.3.1","download_url":"https://x/dl","notes":"n"}"#,
         )
         .unwrap();
         assert_eq!(r.version, "0.3.1");
-        assert_eq!(r.download_url, "http://x/dl");
+        assert_eq!(r.download_url, "https://x/dl");
     }
 }

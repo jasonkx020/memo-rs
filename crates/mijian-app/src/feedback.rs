@@ -1,10 +1,8 @@
-//! 登录页 / 关于页意见反馈：POST commerce-hub `/api/v1/feedback`。
+//! 登录页 / 关于页意见反馈：HTTPS POST commerce-hub `/api/v1/feedback`。
 
 use crate::commercial::FEEDBACK_URL;
+use crate::https_client::https_json_post;
 use serde::Serialize;
-use std::io::{Read, Write};
-use std::net::TcpStream;
-use std::time::Duration;
 
 /// 反馈类型（与 hub 白名单对齐）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +89,7 @@ pub fn submit_feedback(
         app_version,
     };
     let payload = serde_json::to_string(&req).map_err(|e| format!("序列化失败: {e}"))?;
-    let (status, resp_body) = http_json_post(FEEDBACK_URL, &payload)?;
+    let (status, resp_body) = https_json_post(FEEDBACK_URL, &payload)?;
     if status != 200 && status != 201 {
         return Err(format_hub_error(status, &resp_body));
     }
@@ -112,51 +110,4 @@ fn format_hub_error(status: u16, body: &str) -> String {
     } else {
         format!("反馈服务 {status}: {snippet}")
     }
-}
-
-fn http_json_post(url: &str, body: &str) -> Result<(u16, String), String> {
-    let url = url.trim();
-    let rest = url
-        .strip_prefix("http://")
-        .ok_or_else(|| "仅支持 http:// 反馈地址".to_string())?;
-    let (hostport, path) = match rest.split_once('/') {
-        Some((h, p)) => (h, format!("/{p}")),
-        None => (rest, "/".to_string()),
-    };
-    let host = hostport.split(':').next().unwrap_or(hostport);
-    let mut stream = TcpStream::connect(hostport)
-        .map_err(|e| format!("连接反馈服务失败 ({hostport}): {e}"))?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(12)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(12)));
-
-    let body_bytes = body.as_bytes();
-    let req = format!(
-        "POST {path} HTTP/1.0\r\nHost: {host}\r\nConnection: close\r\nAccept: application/json\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
-        body_bytes.len()
-    );
-    stream
-        .write_all(req.as_bytes())
-        .map_err(|e| format!("请求反馈失败: {e}"))?;
-    stream
-        .write_all(body_bytes)
-        .map_err(|e| format!("发送反馈正文失败: {e}"))?;
-    let mut buf = Vec::new();
-    stream
-        .read_to_end(&mut buf)
-        .map_err(|e| format!("读取反馈响应失败: {e}"))?;
-    let text = String::from_utf8_lossy(&buf);
-    let (headers, resp_body) = text
-        .split_once("\r\n\r\n")
-        .or_else(|| text.split_once("\n\n"))
-        .ok_or_else(|| "反馈响应格式无效".to_string())?;
-    let status = headers
-        .lines()
-        .next()
-        .and_then(|line| {
-            line.split_whitespace()
-                .nth(1)
-                .and_then(|c| c.parse::<u16>().ok())
-        })
-        .unwrap_or(0);
-    Ok((status, resp_body.trim().to_string()))
 }
