@@ -992,6 +992,7 @@ fn show_calendar_frame(
                         st.month = t.month();
                         st.selected_day = Some(today_ymd());
                         load_note_draft(st, memos);
+                        theme::trigger_today_flash(ui.ctx());
                     }
                 });
             });
@@ -1115,6 +1116,15 @@ fn draw_month_grid(
                 } else {
                     theme::panel()
                 };
+                let flash = if is_today {
+                    theme::today_flash_pulse(ui.ctx())
+                } else {
+                    0.0
+                };
+                let fill = theme::today_flash_fill(fill, flash);
+                if flash > 0.01 {
+                    any_pulse = true;
+                }
 
                 let stroke = if is_sel {
                     Stroke::new(2.0, theme::shell_accent())

@@ -649,6 +649,51 @@ pub fn calendar_today_fg() -> Color32 {
     }
 }
 
+fn today_flash_id() -> egui::Id {
+    egui::Id::new("mijian_today_cell_flash")
+}
+
+/// 点击「今天」后开始闪当前日格子，提示哪天是今天。
+pub fn trigger_today_flash(ctx: &egui::Context) {
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|d| d.insert_temp(today_flash_id(), now));
+    ctx.request_repaint();
+}
+
+/// 闪烁强度 0..=1；约 1.5 秒、亮灭 3 次后归零。
+pub fn today_flash_pulse(ctx: &egui::Context) -> f32 {
+    let Some(start) = ctx.data(|d| d.get_temp::<f64>(today_flash_id())) else {
+        return 0.0;
+    };
+    let elapsed = ctx.input(|i| i.time) - start;
+    const DUR: f64 = 1.5;
+    if !(0.0..=DUR).contains(&elapsed) {
+        return 0.0;
+    }
+    ctx.request_repaint_after(std::time::Duration::from_millis(16));
+    let u = (elapsed / DUR) as f32;
+    (u * 3.0 * std::f32::consts::PI).sin().abs()
+}
+
+/// 今日格背景：闪烁时在原底上叠一层强调色。
+pub fn today_flash_fill(base: Color32, pulse: f32) -> Color32 {
+    if pulse <= 0.01 {
+        return base;
+    }
+    let hi = shell_accent();
+    let t = (0.35 + pulse * 0.55).clamp(0.0, 1.0);
+    Color32::from_rgb(
+        lerp_u8(base.r(), hi.r(), t),
+        lerp_u8(base.g(), hi.g(), t),
+        lerp_u8(base.b(), hi.b(), t),
+    )
+}
+
+fn lerp_u8(a: u8, b: u8, t: f32) -> u8 {
+    let t = t.clamp(0.0, 1.0);
+    (a as f32 + (b as f32 - a as f32) * t).round() as u8
+}
+
 pub fn calendar_future_bg() -> Color32 {
     if dark_icons() {
         Color32::from_rgb(0x3A, 0x3E, 0x3C)

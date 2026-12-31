@@ -9,7 +9,7 @@ members = [
 
 [workspace.package]
 # 唯一发布版本源：界面 / winres / 更新检查 / 绿色版说明均跟从此处
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 license = "MIT"
 

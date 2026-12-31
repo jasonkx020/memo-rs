@@ -682,6 +682,7 @@ pub(crate) fn show_month(
                         cal.year = t.year();
                         cal.month = t.month();
                         cal.selected = t;
+                        theme::trigger_today_flash(ui.ctx());
                     }
                 });
             });
@@ -803,13 +804,25 @@ fn day_cell(
     } else {
         theme::calendar_future_bg()
     };
+    let flash = if day == t {
+        theme::today_flash_pulse(ui.ctx())
+    } else {
+        0.0
+    };
+    let fill = theme::today_flash_fill(fill, flash);
     ui.painter().rect(
         rect,
         Rounding::same(6.0),
         fill,
         Stroke::new(
-            if is_sel { 1.2 } else { 1.0 },
             if is_sel {
+                1.2
+            } else if flash > 0.05 {
+                1.0 + flash
+            } else {
+                1.0
+            },
+            if is_sel || flash > 0.05 {
                 theme::shell_accent()
             } else {
                 theme::border()

@@ -466,6 +466,7 @@ fn show_calendar(
             male.month = t.month();
             male.selected_day = Some(today_ymd());
             load_note_draft(male, memos);
+            theme::trigger_today_flash(ui.ctx());
         }
     });
     ui.add_space(8.0);
@@ -535,6 +536,12 @@ fn show_calendar(
                 if resp.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
+                let flash = if is_today {
+                    theme::today_flash_pulse(ui.ctx())
+                } else {
+                    0.0
+                };
+                let fill = theme::today_flash_fill(fill, flash);
                 ui.painter()
                     .rect(rect.shrink(2.0), Rounding::same(8.0), fill, stroke);
                 ui.painter().text(

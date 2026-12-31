@@ -813,6 +813,7 @@ fn show_calendar_block(
             period.month = t.month();
             period.selected_day = Some(today_ymd());
             load_note_draft(period, memos);
+            theme::trigger_today_flash(ui.ctx());
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             legend_dot(ui, theme::period_day(), "经期");
@@ -914,6 +915,12 @@ fn show_calendar_block(
                 if resp.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
+                let flash = if is_today {
+                    theme::today_flash_pulse(ui.ctx())
+                } else {
+                    0.0
+                };
+                let fill = theme::today_flash_fill(fill, flash);
                 ui.painter()
                     .rect(rect.shrink(2.0), Rounding::same(8.0), fill, stroke);
                 ui.painter().text(
